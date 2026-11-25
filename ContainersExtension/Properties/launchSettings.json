@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "ContainersExtension (Package)": {
+      "commandName": "MsixPackage",
+      "doNotLaunchApp": true
+    },
+    "ContainersExtension (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
