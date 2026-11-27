@@ -78,7 +78,11 @@ Manage your Docker containers, Compose projects, images, volumes and networks fr
 
 ## Install
 
-Download the latest package from the [Releases](https://github.com/BambinoSK/containers-ext-command-palette/releases) page, or build it from source (see below).
+Install it from the Microsoft Store:
+
+<a href="https://apps.microsoft.com/detail/9NKNFNMS8LDT?mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="200"></a>
+
+The Store version updates automatically. You can also download the latest package from the [Releases](https://github.com/BambinoSK/containers-ext-command-palette/releases) page, or build it from source (see below).
 
 After installing, open Command Palette and search for **Containers**.
 
