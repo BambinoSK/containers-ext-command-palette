@@ -19,6 +19,7 @@ internal sealed partial class ContainersPage : ListPage
 
     private readonly string? _project;
     private readonly SimpleFilters _filters;
+    private readonly ListItemCache _itemCache = new();
 
     public ContainersPage(string? project = null)
     {
@@ -89,7 +90,7 @@ internal sealed partial class ContainersPage : ListPage
             .ThenBy(x => x.Section, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Container.IsRunning() ? 0 : 1)
             .ThenBy(x => x.Container.DisplayName(), StringComparer.OrdinalIgnoreCase)
-            .Select(x => (IListItem)BuildItem(x.Container, x.Section))
+            .Select(x => (x.Container.Id, BuildItem(x.Container, x.Section)))
             .ToList();
 
         if (_project is not null)
@@ -97,16 +98,30 @@ internal sealed partial class ContainersPage : ListPage
             var project = ComposeProject.FromContainers(service.Containers).FirstOrDefault(p => p.Name == _project);
             if (project is not null)
             {
-                items.AddRange(ComposeCommands.For(project).Select(spec =>
-                {
-                    var item = spec.ToListItem();
-                    item.Section = "Project";
-                    return (IListItem)item;
-                }));
+                items.AddRange(ProjectItems(project));
             }
         }
 
-        return [.. items];
+        return _itemCache.Sync(items);
+    }
+
+    private static IEnumerable<(string Key, ListItem Item)> ProjectItems(ComposeProject project)
+    {
+        // The first Start/Stop row is the Ctrl+S toggle; one key keeps the selection on it when it flips.
+        var toggleSeen = false;
+        foreach (var spec in ComposeCommands.For(project))
+        {
+            var key = "project:" + spec.Title;
+            if (spec.Title is "Start" or "Stop" && !toggleSeen)
+            {
+                key = "project:toggle";
+                toggleSeen = true;
+            }
+
+            var item = spec.ToListItem();
+            item.Section = "Project";
+            yield return (key, item);
+        }
     }
 
     private string? SectionFor(ContainerSummary c)

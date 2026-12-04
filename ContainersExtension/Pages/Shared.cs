@@ -90,6 +90,7 @@ internal static class StatusItems
 internal abstract partial class ResourceListPage<T> : ListPage
 {
     private readonly Lock _gate = new();
+    private readonly ListItemCache _itemCache = new();
     private IReadOnlyList<T>? _data;
     private string? _error;
     private bool _stale = true;
@@ -138,7 +139,7 @@ internal abstract partial class ResourceListPage<T> : ListPage
             return StatusItems.EngineUnavailable(error);
         }
 
-        return data is null ? [] : BuildItems(data);
+        return data is null ? [] : _itemCache.Sync(BuildItems(data));
     }
 
     protected abstract Task<IReadOnlyList<T>> LoadAsync(DockerClient client, CancellationToken ct);

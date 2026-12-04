@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RootNamespace>ContainersExtension</RootNamespace>
@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <AppxPackageIdentityName>BambinoSK.ContainersForCommandPalette</AppxPackageIdentityName>
     <AppxPackagePublisher>CN=C6123CCC-8B17-4AD9-9449-2938E0A3C928</AppxPackagePublisher>
-    <AppxPackageVersion>1.0.0.0</AppxPackageVersion>
+    <AppxPackageVersion>1.0.1.0</AppxPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>

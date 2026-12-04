@@ -16,6 +16,7 @@ namespace ContainersExtension.Pages;
 internal sealed partial class SystemPage : ListPage
 {
     private readonly Lock _gate = new();
+    private readonly ListItemCache _itemCache = new();
     private SystemInfo? _info;
     private SystemVersion? _version;
     private SystemDf? _df;
@@ -71,7 +72,7 @@ internal sealed partial class SystemPage : ListPage
             items.Add(WithSection(new ListItem(SystemPruneCommand()) { Title = "Clean up everything unused", Subtitle = "Stopped containers, unused networks, dangling images and build cache", Icon = Icons.Prune }, "Clean up"));
         }
 
-        return [.. items];
+        return _itemCache.Sync(items);
     }
 
     private static ListItem WithSection(ListItem item, string section)

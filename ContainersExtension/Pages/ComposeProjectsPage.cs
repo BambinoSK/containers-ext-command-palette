@@ -13,6 +13,8 @@ internal sealed partial class ComposeProjectsPage : ListPage
     // One page per project: each page subscribes to engine changes, so they are reused rather than recreated per refresh.
     private static readonly ConcurrentDictionary<string, ContainersPage> ProjectPages = new();
 
+    private readonly ListItemCache _itemCache = new();
+
     public ComposeProjectsPage()
     {
         Icon = Icons.Compose;
@@ -50,10 +52,10 @@ internal sealed partial class ComposeProjectsPage : ListPage
         }
 
         IsLoading = !service.HasLoadedContainers;
-        return ComposeProject.FromContainers(service.Containers).Select(BuildItem).ToArray();
+        return _itemCache.Sync(ComposeProject.FromContainers(service.Containers).Select(p => (p.Name, BuildItem(p))));
     }
 
-    private static IListItem BuildItem(ComposeProject project)
+    private static ListItem BuildItem(ComposeProject project)
     {
         var running = project.RunningCount;
         var total = project.Containers.Count;
