@@ -55,13 +55,29 @@ internal sealed class ListItemCache
 
     private static void CopyInto(ListItem target, ListItem source)
     {
-        target.Command = source.Command;
+        // New command objects rebuild an open Ctrl+K menu and reset its selection, so equivalent ones are kept.
+        if (target.Title != source.Title || CommandsSignature(target) != CommandsSignature(source))
+        {
+            target.Command = source.Command;
+            target.MoreCommands = source.MoreCommands;
+        }
+
         target.Title = source.Title;
         target.Subtitle = source.Subtitle;
         target.Icon = source.Icon;
         target.Tags = source.Tags;
-        target.MoreCommands = source.MoreCommands;
         target.Details = source.Details;
         target.Section = source.Section;
     }
+
+    private static string CommandsSignature(ListItem item) =>
+        string.Join('\n', item.MoreCommands.Select(Describe).Prepend(Describe(item.Command)));
+
+    private static string Describe(ICommand? command) => command is null ? string.Empty : $"{command.Id}|{command.Name}";
+
+    private static string Describe(IContextItem item) => item switch
+    {
+        CommandContextItem c => $"{c.Title}|{c.IsCritical}|{c.RequestedShortcut.Modifiers}|{c.RequestedShortcut.Vkey}|{Describe(c.Command)}",
+        _ => item.GetType().Name,
+    };
 }

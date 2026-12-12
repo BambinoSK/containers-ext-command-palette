@@ -8,6 +8,13 @@ public class ListItemCacheTests
     private static ListItem Item(string title, string subtitle = "") =>
         new(new NoOpCommand()) { Title = title, Subtitle = subtitle };
 
+    private static ListItem WithMenu(string title, string primary, string menuEntry) =>
+        new(new NoOpCommand { Name = primary })
+        {
+            Title = title,
+            MoreCommands = [new CommandContextItem(new NoOpCommand { Name = menuEntry }) { Title = menuEntry }],
+        };
+
     [Fact]
     public void Sync_ReturnsTheSameObjectForAKey_WithFreshValues()
     {
@@ -17,6 +24,33 @@ public class ListItemCacheTests
 
         Assert.Same(first[0], second[0]);
         Assert.Equal("Exited (0)", second[0].Subtitle);
+    }
+
+    [Fact]
+    public void Sync_KeepsCommandObjects_WhenTheyDescribeTheSameActions()
+    {
+        var cache = new ListItemCache();
+        var first = cache.Sync([("a", WithMenu("web", "Stop", "Restart"))])[0];
+        var oldMenu = first.MoreCommands;
+        var oldCommand = first.Command;
+
+        var second = cache.Sync([("a", WithMenu("web", "Stop", "Restart"))])[0];
+
+        Assert.Same(oldMenu, second.MoreCommands);
+        Assert.Same(oldCommand, second.Command);
+    }
+
+    [Fact]
+    public void Sync_ReplacesCommands_WhenTheActionsChange()
+    {
+        var cache = new ListItemCache();
+        var oldMenu = cache.Sync([("a", WithMenu("web", "Stop", "Pause"))])[0].MoreCommands;
+
+        var second = cache.Sync([("a", WithMenu("web", "Start", "Remove"))])[0];
+
+        Assert.NotSame(oldMenu, second.MoreCommands);
+        Assert.Equal("Start", second.Command!.Name);
+        Assert.Equal("Remove", ((CommandContextItem)second.MoreCommands[0]).Title);
     }
 
     [Fact]
