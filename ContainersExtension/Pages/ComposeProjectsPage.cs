@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Linq;
 using ContainersExtension.Commands;
+using ContainersExtension.Dock;
 using ContainersExtension.Docker;
 using ContainersExtension.Helpers;
 using Microsoft.CommandPalette.Extensions;
@@ -37,7 +38,8 @@ internal sealed partial class ComposeProjectsPage : ListPage
         };
     }
 
-    public static ContainersPage PageFor(string project) => ProjectPages.GetOrAdd(project, p => new ContainersPage(p));
+    public static ContainersPage PageFor(string project) =>
+        ProjectPages.GetOrAdd(project, p => new ContainersPage(p) { Id = PinIds.ProjectPage(p) });
 
     public override IListItem[] GetItems()
     {
@@ -74,7 +76,7 @@ internal sealed partial class ComposeProjectsPage : ListPage
             metadata.Add(StatusItems.Text("Compose file", file));
         }
 
-        return new ListItem(PageFor(project.Name))
+        var item = new ListItem(PageFor(project.Name))
         {
             Title = project.Name,
             Subtitle = $"{running}/{total} running" + (project.WorkingDirectory is { } dir ? $" · {dir}" : string.Empty),
@@ -83,5 +85,9 @@ internal sealed partial class ComposeProjectsPage : ListPage
             MoreCommands = CommandSpec.ToContextItems(ComposeCommands.For(project)),
             Details = new Details { Title = project.Name, Metadata = [.. metadata] },
         };
+
+        // Pin to Home pins the project page; Pin to Dock pins a Start/Stop button for the project.
+        PinIds.SetDockId(item, PinIds.Project(project.Name));
+        return item;
     }
 }

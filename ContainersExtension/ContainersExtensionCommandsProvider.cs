@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using System;
+using ContainersExtension.Dock;
 using ContainersExtension.Docker;
 using ContainersExtension.Helpers;
 using ContainersExtension.Pages;
@@ -16,6 +17,8 @@ public partial class ContainersExtensionCommandsProvider : CommandProvider
     private readonly ContainersExtensionPage _home;
     private readonly ICommandItem[] _commands;
     private readonly IFallbackCommandItem[] _fallbacks;
+    private readonly ICommandItem[] _bands;
+    private readonly PinnedItems _pins = new();
 
     public ContainersExtensionCommandsProvider()
     {
@@ -38,6 +41,7 @@ public partial class ContainersExtensionCommandsProvider : CommandProvider
         ];
 
         _fallbacks = [new ContainerFallbackItem()];
+        _bands = [new EngineStatusBand(_home.SectionFor("docker.containers")!.Command, _home.SectionFor("docker.compose")!.Command, settings.SettingsPage).BandItem];
 
         Settings = settings;
     }
@@ -46,7 +50,9 @@ public partial class ContainersExtensionCommandsProvider : CommandProvider
 
     public override IFallbackCommandItem[] FallbackCommands() => _fallbacks;
 
-    public override ICommandItem? GetCommandItem(string id) => _home.SectionFor(id);
+    public override ICommandItem[]? GetDockBands() => _bands;
+
+    public override ICommandItem? GetCommandItem(string id) => _home.SectionFor(id) ?? _pins.Get(id);
 
     public override void Dispose()
     {

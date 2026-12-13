@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using ContainersExtension.Dock;
 using ContainersExtension.Docker;
 using ContainersExtension.Helpers;
 using Microsoft.CommandPalette.Extensions.Toolkit;
@@ -38,19 +39,13 @@ internal static class ComposeCommands
         var running = project.RunningCount;
         var specs = new List<CommandSpec>
         {
-            Cli(project, "Up", "Starting", "Started", Icons.Up, needsFiles: true, ["up", "-d"]) with { Shortcut = CommandSpec.Ctrl(VirtualKey.U) },
+            Up(project) with { Shortcut = CommandSpec.Ctrl(VirtualKey.U) },
         };
 
-        // Ctrl+S toggles: Start while anything is stopped, Stop once everything runs.
-        if (running < project.Containers.Count)
+        specs.Add(Toggle(project));
+        if (running > 0 && running < project.Containers.Count)
         {
-            specs.Add(Cli(project, "Start", "Starting", "Started", Icons.Start, needsFiles: false, ["start"]) with { Shortcut = CommandSpec.Ctrl(VirtualKey.S) });
-        }
-
-        if (running > 0)
-        {
-            var stop = Cli(project, "Stop", "Stopping", "Stopped", Icons.Stop, needsFiles: false, ["stop"]);
-            specs.Add(running == project.Containers.Count ? stop with { Shortcut = CommandSpec.Ctrl(VirtualKey.S) } : stop);
+            specs.Add(Stop(project));
         }
 
         specs.Add(Cli(project, "Restart", "Restarting", "Restarted", Icons.Restart, needsFiles: false, ["restart"]) with { Shortcut = CommandSpec.Ctrl(VirtualKey.R) });
@@ -89,6 +84,22 @@ internal static class ComposeCommands
 
         return specs;
     }
+
+    /// <summary>Ctrl+S: Start while anything is stopped, Stop once everything runs.</summary>
+    public static CommandSpec Toggle(ComposeProject project)
+    {
+        var spec = project.RunningCount < project.Containers.Count
+            ? Cli(project, "Start", "Starting", "Started", Icons.Start, needsFiles: false, ["start"])
+            : Stop(project);
+        ((Command)spec.Command).Id = PinIds.Project(project.Name);
+        return spec with { Shortcut = CommandSpec.Ctrl(VirtualKey.S) };
+    }
+
+    public static CommandSpec Up(ComposeProject project) =>
+        Cli(project, "Up", "Starting", "Started", Icons.Up, needsFiles: true, ["up", "-d"]);
+
+    private static CommandSpec Stop(ComposeProject project) =>
+        Cli(project, "Stop", "Stopping", "Stopped", Icons.Stop, needsFiles: false, ["stop"]);
 
     public static CommandSpec FolderTerminal(string projectName, string directory) =>
         new(

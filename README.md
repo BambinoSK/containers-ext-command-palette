@@ -48,6 +48,16 @@ Manage your Docker containers, Compose projects, images, volumes and networks fr
 - **System**: engine version and disk usage, clean up containers, images, volumes and build cache, and switch the docker context
 - **Find containers from the main search**: type a container's name in Command Palette's main search box
 - **Start Docker Desktop** from the extension when the engine isn't running
+- **Dock buttons**: see running containers at a glance, and start or stop pinned containers and Compose projects with one click
+
+### Dock
+
+Command Palette's dock is a bar at the edge of the screen. Turn it on in Command Palette's settings, then:
+
+- **Containers status** shows how many containers are running. Click it to open the container list. When the engine is down, the button says so and starts Docker Desktop. Add it in the dock's edit mode.
+- **Pin a container or a Compose project**: press `Ctrl` + `K` on it and choose **Pin to Dock**. The button shows whether it is running. Click it to start or stop it, or right-click it for more actions. Remove, Kill and Down are not offered in the dock.
+
+Pins are saved by name, so they keep working when Compose recreates a container.
 
 ### Keyboard shortcuts
 

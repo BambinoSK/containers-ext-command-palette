@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using ContainersExtension.Dock;
 using ContainersExtension.Docker;
 using ContainersExtension.Helpers;
 using ContainersExtension.Pages;
@@ -15,10 +16,14 @@ namespace ContainersExtension.Commands;
 internal static class ContainerCommands
 {
     /// <summary>Enter on a container: stop it while it runs, start it otherwise.</summary>
-    public static CommandSpec Primary(ContainerSummary c) =>
-        c.IsRunning() || c.IsPaused()
+    public static CommandSpec Primary(ContainerSummary c)
+    {
+        var spec = c.IsRunning() || c.IsPaused()
             ? Operation(c, "Stop", "Stopping", "Stopped", "stop", Icons.Stop, (client, id, ct) => client.StopContainerAsync(id, ct))
             : Operation(c, "Start", "Starting", "Started", "start", Icons.Start, (client, id, ct) => StartAndConfirmAsync(client, id, client.StartContainerAsync, ct));
+        ((Command)spec.Command).Id = PinIds.Container(c.DisplayName());
+        return spec;
+    }
 
     public static List<CommandSpec> Secondary(ContainerSummary c, bool includeComposeLink = true)
     {
