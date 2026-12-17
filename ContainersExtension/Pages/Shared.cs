@@ -65,14 +65,24 @@ internal static class StatusItems
 
     public static Tag StateTag(string state) => state switch
     {
-        "running" => Colored(state, 0x2E, 0xA0, 0x43),
-        "paused" => Colored(state, 0xC9, 0x8A, 0x00),
-        "restarting" => Colored(state, 0x2F, 0x81, 0xF7),
-        "dead" or "removing" => Colored(state, 0xD1, 0x34, 0x38),
+        "running" => Good(state),
+        "paused" => Warn(state),
+        "restarting" => Info(state),
+        "dead" or "removing" => Bad(state),
         _ => new Tag(state),
     };
 
-    public static Tag Colored(string text, byte r, byte g, byte b) => new(text) { Foreground = ColorHelpers.FromRgb(r, g, b) };
+    // Solid fills with white text: coloured text on the default grey pill is hard to read.
+    public static Tag Good(string text) => Filled(text, 0x10, 0x7C, 0x10);
+
+    public static Tag Warn(string text) => Filled(text, 0x9D, 0x5D, 0x00);
+
+    public static Tag Info(string text) => Filled(text, 0x0F, 0x6C, 0xBD);
+
+    public static Tag Bad(string text) => Filled(text, 0xC4, 0x2B, 0x1C);
+
+    private static Tag Filled(string text, byte r, byte g, byte b) =>
+        new(text) { Foreground = ColorHelpers.FromRgb(0xFF, 0xFF, 0xFF), Background = ColorHelpers.FromRgb(r, g, b) };
 
     public static DetailsElement Text(string key, string? value) =>
         new() { Key = key, Data = new DetailsLink { Text = string.IsNullOrEmpty(value) ? "—" : value } };
@@ -106,7 +116,7 @@ internal abstract partial class ResourceListPage<T> : ListPage
                 _stale = true;
                 RaiseItemsChanged();
             }
-            else if (changed == DockerResource.Containers)
+            else if (changed == DockerResource.Containers && !TryUpdateInPlace())
             {
                 // Usage information comes from the container list.
                 RaiseItemsChanged();
@@ -136,10 +146,22 @@ internal abstract partial class ResourceListPage<T> : ListPage
 
         if (error is not null)
         {
+            _itemCache.Reset();
             return StatusItems.EngineUnavailable(error);
         }
 
         return data is null ? [] : _itemCache.Sync(BuildItems(data));
+    }
+
+    private bool TryUpdateInPlace()
+    {
+        IReadOnlyList<T>? data;
+        lock (_gate)
+        {
+            data = _error is null ? _data : null;
+        }
+
+        return data is not null && _itemCache.TryUpdateInPlace(BuildItems(data));
     }
 
     protected abstract Task<IReadOnlyList<T>> LoadAsync(DockerClient client, CancellationToken ct);

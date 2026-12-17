@@ -4,6 +4,7 @@ using ContainersExtension.Commands;
 using ContainersExtension.Dock;
 using ContainersExtension.Docker;
 using Microsoft.CommandPalette.Extensions.Toolkit;
+using Windows.System;
 
 namespace ContainersExtension.Tests;
 
@@ -66,6 +67,15 @@ public class PinTests
 
         Assert.Contains("Start", titles);
         Assert.Contains("Stop", titles);
+    }
+
+    [Fact]
+    public void ComposeFor_OffersUpAndRebuild_RightAfterUp()
+    {
+        var specs = ComposeCommands.For(Project("shop", ["exited"]));
+
+        Assert.Equal(["Up", "Up and rebuild"], specs.Take(2).Select(s => s.Title));
+        Assert.Equal(CommandSpec.CtrlShift(VirtualKey.U), specs[1].Shortcut);
     }
 
     private static ContainerSummary Container(string name, string state, string? project = null) => new()

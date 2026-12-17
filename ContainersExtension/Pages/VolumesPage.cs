@@ -115,7 +115,7 @@ internal sealed partial class VolumesPage : ResourceListPage<Volume>
             Title = title,
             Subtitle = subtitle,
             Icon = Icons.Volume,
-            Tags = usedBy.Count > 0 ? [StatusItems.Colored("in use", 0x2E, 0xA0, 0x43)] : [],
+            Tags = usedBy.Count > 0 ? [StatusItems.Good("in use")] : [],
             MoreCommands = CommandSpec.ToContextItems(specs.Skip(1)),
             Details = new Details { Title = title, Metadata = [.. metadata] },
         };

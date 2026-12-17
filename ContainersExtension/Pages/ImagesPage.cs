@@ -133,7 +133,7 @@ internal sealed partial class ImagesPage : ResourceListPage<ImageSummary>
         var tags = new List<ITag>();
         if (usedBy.Count > 0)
         {
-            tags.Add(StatusItems.Colored("in use", 0x2E, 0xA0, 0x43));
+            tags.Add(StatusItems.Good("in use"));
         }
 
         if (repoTags.Count == 0)

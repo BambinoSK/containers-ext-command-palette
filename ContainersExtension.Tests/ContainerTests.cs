@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.IO;
 using System.Text.Json;
 using ContainersExtension.Commands;
 using ContainersExtension.Docker;
@@ -129,4 +131,51 @@ public class ContainerTests
         Assert.Equal(2, shop.Containers.Count);
         Assert.Equal(1, shop.RunningCount);
     }
+
+    [Fact]
+    public void ComposeProject_AfterTheFolderMoved_UsesTheContainerWhoseFilesExist()
+    {
+        var dir = Directory.CreateTempSubdirectory("cmdpal-test-").FullName;
+        try
+        {
+            var file = Path.Combine(dir, "compose.yaml");
+            File.WriteAllText(file, "services: {}");
+            var moved = ComposeContainer("shop-web-1", created: 100, dir, file);
+            var stale = ComposeContainer("shop-db-1", created: 200, @"C:\gone\shop", @"C:\gone\shop\compose.yaml");
+
+            var project = Assert.Single(ComposeProject.FromContainers([stale, moved]));
+
+            Assert.Equal(dir, project.WorkingDirectory);
+            Assert.Equal([file], project.ConfigFiles);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ComposeProject_WhenNoFilesExist_UsesTheNewestContainer()
+    {
+        var older = ComposeContainer("shop-db-1", created: 100, @"C:\old\shop", @"C:\old\shop\compose.yaml");
+        var newer = ComposeContainer("shop-web-1", created: 200, @"C:\new\shop", @"C:\new\shop\compose.yaml");
+
+        var project = Assert.Single(ComposeProject.FromContainers([older, newer]));
+
+        Assert.Equal(@"C:\new\shop", project.WorkingDirectory);
+    }
+
+    private static ContainerSummary ComposeContainer(string name, long created, string workingDir, string configFile) => new()
+    {
+        Id = name + "-id",
+        Names = ["/" + name],
+        State = "running",
+        Created = created,
+        Labels = new Dictionary<string, string>
+        {
+            [ContainerExtensions.ComposeProjectLabel] = "shop",
+            [ContainerExtensions.ComposeWorkingDirLabel] = workingDir,
+            [ContainerExtensions.ComposeConfigFilesLabel] = configFile,
+        },
+    };
 }

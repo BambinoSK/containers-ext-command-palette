@@ -18,6 +18,7 @@ namespace ContainersExtension;
 [JsonSerializable(typeof(DockerEvent))]
 [JsonSerializable(typeof(ErrorResponse))]
 [JsonSerializable(typeof(StreamProgress))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString)]
 internal sealed partial class ContainersJsonContext : JsonSerializerContext
 {

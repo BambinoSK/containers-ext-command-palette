@@ -73,4 +73,53 @@ public class ListItemCacheTests
         Assert.NotSame(items[0], items[1]);
         Assert.Same(items[1], cache.Sync([Item("<none>"), Item("<none>")])[1]);
     }
+
+    [Fact]
+    public void TryUpdateInPlace_SameRows_UpdatesTheReturnedObjects()
+    {
+        var cache = new ListItemCache();
+        var rows = cache.Sync([("a", Item("web", "Up 2 seconds")), ("b", Item("db"))]);
+
+        var updated = cache.TryUpdateInPlace([("a", Item("web", "Up 3 minutes (healthy)")), ("b", Item("db"))]);
+
+        Assert.True(updated);
+        Assert.Equal("Up 3 minutes (healthy)", rows[0].Subtitle);
+    }
+
+    [Theory]
+    [InlineData("b", "a")]
+    [InlineData("a", "c")]
+    public void TryUpdateInPlace_DifferentRowsOrOrder_LeavesTheRowsAlone(string first, string second)
+    {
+        var cache = new ListItemCache();
+        var rows = cache.Sync([("a", Item("web", "old")), ("b", Item("db", "old"))]);
+
+        var updated = cache.TryUpdateInPlace([(first, Item("web", "new")), (second, Item("db", "new"))]);
+
+        Assert.False(updated);
+        Assert.Equal("old", rows[0].Subtitle);
+    }
+
+    [Fact]
+    public void TryUpdateInPlace_SectionChange_NeedsAReload()
+    {
+        var cache = new ListItemCache();
+        cache.Sync([("a", Item("web"))]);
+        var moved = Item("web");
+        moved.Section = "Compose · shop";
+
+        Assert.False(cache.TryUpdateInPlace([("a", moved)]));
+    }
+
+    [Fact]
+    public void TryUpdateInPlace_BeforeSyncOrAfterReset_NeedsAReload()
+    {
+        var cache = new ListItemCache();
+        Assert.False(cache.TryUpdateInPlace([("a", Item("web"))]));
+
+        cache.Sync([("a", Item("web"))]);
+        cache.Reset();
+
+        Assert.False(cache.TryUpdateInPlace([("a", Item("web"))]));
+    }
 }

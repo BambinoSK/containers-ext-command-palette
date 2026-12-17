@@ -42,7 +42,7 @@ Manage your Docker containers, Compose projects, images, volumes and networks fr
 - **Open a shell** in a running container (bash when available, otherwise sh) or **follow its logs** in your terminal
 - **Open published ports** in your browser, and copy a container's name, ID or IP address
 - **Inspect** a container: state, image, command, networks, mounts, environment and labels
-- **Compose projects**: up, start, stop, restart, pull images, view logs and down. Open the project folder, open it in your editor, or open a terminal there to run your own `docker compose` commands.
+- **Compose projects**: up (optionally rebuilding images), start, stop, restart, pull images, view logs and down. Open the project folder, open it in your editor, or open a terminal there to run your own `docker compose` commands.
 - **Images**: run in a terminal, pull the latest version, remove, and clean up dangling or unused images
 - **Volumes and networks**: browse, remove, and clean up unused ones
 - **System**: engine version and disk usage, clean up containers, images, volumes and build cache, and switch the docker context
@@ -74,6 +74,7 @@ Pins are saved by name, so they keep working when Compose recreates a container.
 | `Ctrl` + `Shift` + `C` | Copy ID |
 | `Ctrl` + `Delete` | Remove |
 | `Ctrl` + `U` | Compose: up |
+| `Ctrl` + `Shift` + `U` | Compose: up and rebuild images |
 | `Ctrl` + `S` | Compose: start a stopped project, or stop a running one |
 | `Ctrl` + `T` | Open a terminal in the Compose project folder |
 | `Ctrl` + `F` | Compose: open the project folder |

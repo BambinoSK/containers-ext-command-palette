@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using ContainersExtension.Commands;
 using ContainersExtension.Dock;
@@ -31,7 +32,7 @@ internal sealed partial class ComposeProjectsPage : ListPage
 
         DockerService.Instance.Changed += changed =>
         {
-            if (changed is DockerResource.Containers or DockerResource.Engine)
+            if (changed is DockerResource.Containers or DockerResource.Engine && !TryUpdateInPlace())
             {
                 RaiseItemsChanged();
             }
@@ -50,12 +51,19 @@ internal sealed partial class ComposeProjectsPage : ListPage
         if (service.LastError is { } error)
         {
             IsLoading = false;
+            _itemCache.Reset();
             return StatusItems.EngineUnavailable(error);
         }
 
         IsLoading = !service.HasLoadedContainers;
-        return _itemCache.Sync(ComposeProject.FromContainers(service.Containers).Select(p => (p.Name, BuildItem(p))));
+        return _itemCache.Sync(Rows());
     }
+
+    private bool TryUpdateInPlace() =>
+        DockerService.Instance.LastError is null && _itemCache.TryUpdateInPlace(Rows());
+
+    private static IEnumerable<(string Key, ListItem Item)> Rows() =>
+        ComposeProject.FromContainers(DockerService.Instance.Containers).Select(p => (p.Name, BuildItem(p)));
 
     private static ListItem BuildItem(ComposeProject project)
     {
@@ -63,7 +71,7 @@ internal sealed partial class ComposeProjectsPage : ListPage
         var total = project.Containers.Count;
         var state = running == total ? StatusItems.StateTag("running")
             : running == 0 ? new Tag("stopped")
-            : StatusItems.Colored("partial", 0xC9, 0x8A, 0x00);
+            : StatusItems.Warn("partial");
 
         var metadata = project.Containers
             .OrderBy(c => c.ComposeService())
@@ -81,7 +89,7 @@ internal sealed partial class ComposeProjectsPage : ListPage
             Title = project.Name,
             Subtitle = $"{running}/{total} running" + (project.WorkingDirectory is { } dir ? $" · {dir}" : string.Empty),
             Icon = Icons.Compose,
-            Tags = [state],
+            Tags = project.FolderMissing ? [state, StatusItems.Bad("folder missing")] : [state],
             MoreCommands = CommandSpec.ToContextItems(ComposeCommands.For(project)),
             Details = new Details { Title = project.Name, Metadata = [.. metadata] },
         };

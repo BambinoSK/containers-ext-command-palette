@@ -28,6 +28,7 @@ internal static class Icons
     public static readonly IconInfo Code = new("\uE943");
     public static readonly IconInfo Pull = new("\uE896");
     public static readonly IconInfo Up = new("\uE898");
+    public static readonly IconInfo Build = new("\uE90F");
     public static readonly IconInfo Prune = new("\uE894");
     public static readonly IconInfo Power = new("\uE7E8");
     public static readonly IconInfo Refresh = new("\uE72C");

@@ -14,28 +14,21 @@ internal sealed class ListItemCache
 {
     private readonly Lock _gate = new();
     private Dictionary<string, ListItem> _items = [];
+    private string[]? _layout;
 
     /// <summary>Keys each item by its section and title.</summary>
-    public IListItem[] Sync(IEnumerable<IListItem> fresh) =>
-        Sync(fresh.Select(item => (item.Section + "\n" + item.Title, (ListItem)item)));
+    public IListItem[] Sync(IEnumerable<IListItem> fresh) => Sync(BySectionAndTitle(fresh));
 
     /// <summary>Keys missing from this call are forgotten.</summary>
     public IListItem[] Sync(IEnumerable<(string Key, ListItem Item)> fresh)
     {
+        var rows = Unique(fresh);
         var result = new List<IListItem>();
         var next = new Dictionary<string, ListItem>();
         lock (_gate)
         {
-            foreach (var (baseKey, item) in fresh)
+            foreach (var (key, item) in rows)
             {
-                // A repeated key gets a counter so two rows never share one object.
-                var key = baseKey;
-                var n = 1;
-                while (next.ContainsKey(key))
-                {
-                    key = $"{baseKey}#{++n}";
-                }
-
                 var kept = item;
                 if (_items.TryGetValue(key, out var existing))
                 {
@@ -48,10 +41,73 @@ internal sealed class ListItemCache
             }
 
             _items = next;
+            _layout = Layout(rows);
         }
 
         return [.. result];
     }
+
+    /// <inheritdoc cref="TryUpdateInPlace(IEnumerable{ValueTuple{string, ListItem}})"/>
+    public bool TryUpdateInPlace(IEnumerable<IListItem> fresh) => TryUpdateInPlace(BySectionAndTitle(fresh));
+
+    /// <summary>
+    /// Copies fresh values into the rows last returned by Sync when the same rows come back in the same order and sections.
+    /// Returns false when the page has to raise ItemsChanged instead: that makes Command Palette scroll back to the selected row.
+    /// </summary>
+    public bool TryUpdateInPlace(IEnumerable<(string Key, ListItem Item)> fresh)
+    {
+        var rows = Unique(fresh);
+        lock (_gate)
+        {
+            if (_layout is null || !_layout.SequenceEqual(Layout(rows)))
+            {
+                return false;
+            }
+
+            foreach (var (key, item) in rows)
+            {
+                CopyInto(_items[key], item);
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>Call when the page shows rows that did not come from Sync, such as an error.</summary>
+    public void Reset()
+    {
+        lock (_gate)
+        {
+            _items = [];
+            _layout = null;
+        }
+    }
+
+    private static IEnumerable<(string Key, ListItem Item)> BySectionAndTitle(IEnumerable<IListItem> fresh) =>
+        fresh.Select(item => (item.Section + "\n" + item.Title, (ListItem)item));
+
+    private static List<(string Key, ListItem Item)> Unique(IEnumerable<(string Key, ListItem Item)> fresh)
+    {
+        var rows = new List<(string Key, ListItem Item)>();
+        var seen = new HashSet<string>();
+        foreach (var (baseKey, item) in fresh)
+        {
+            // A repeated key gets a counter so two rows never share one object.
+            var key = baseKey;
+            var n = 1;
+            while (!seen.Add(key))
+            {
+                key = $"{baseKey}#{++n}";
+            }
+
+            rows.Add((key, item));
+        }
+
+        return rows;
+    }
+
+    private static string[] Layout(List<(string Key, ListItem Item)> rows) =>
+        [.. rows.Select(r => r.Key + "\n" + r.Item.Section)];
 
     private static void CopyInto(ListItem target, ListItem source)
     {

@@ -44,7 +44,7 @@ internal sealed partial class ContainersPage : ListPage
 
         DockerService.Instance.Changed += changed =>
         {
-            if (changed is DockerResource.Containers or DockerResource.Engine)
+            if (changed is DockerResource.Containers or DockerResource.Engine && !TryUpdateInPlace())
             {
                 RaiseItemsChanged();
             }
@@ -60,17 +60,30 @@ internal sealed partial class ContainersPage : ListPage
         if (service.LastError is { } error)
         {
             IsLoading = false;
+            _itemCache.Reset();
             return StatusItems.EngineUnavailable(error);
         }
 
         if (!service.HasLoadedContainers)
         {
             IsLoading = true;
+            _itemCache.Reset();
             return [];
         }
 
         IsLoading = false;
+        return _itemCache.Sync(Rows());
+    }
 
+    private bool TryUpdateInPlace()
+    {
+        var service = DockerService.Instance;
+        return service.LastError is null && service.HasLoadedContainers && _itemCache.TryUpdateInPlace(Rows());
+    }
+
+    private List<(string Key, ListItem Item)> Rows()
+    {
+        var service = DockerService.Instance;
         IEnumerable<ContainerSummary> containers = service.Containers;
         if (_project is not null)
         {
@@ -102,7 +115,7 @@ internal sealed partial class ContainersPage : ListPage
             }
         }
 
-        return _itemCache.Sync(items);
+        return items;
     }
 
     private static IEnumerable<(string Key, ListItem Item)> ProjectItems(ComposeProject project)
@@ -145,7 +158,7 @@ internal sealed partial class ContainersPage : ListPage
         switch (c.Health())
         {
             case "unhealthy":
-                tags.Add(StatusItems.Colored("unhealthy", 0xD1, 0x34, 0x38));
+                tags.Add(StatusItems.Bad("unhealthy"));
                 break;
             case "starting":
                 tags.Add(new Tag("starting"));

@@ -199,7 +199,7 @@ internal sealed partial class SystemPage : ListPage
                 Title = context.Name,
                 Subtitle = context.Endpoint,
                 Icon = Icons.Context,
-                Tags = context.Current ? [StatusItems.Colored("current", 0x2E, 0xA0, 0x43)] : [],
+                Tags = context.Current ? [StatusItems.Good("current")] : [],
                 Details = new Details
                 {
                     Title = context.Name,
