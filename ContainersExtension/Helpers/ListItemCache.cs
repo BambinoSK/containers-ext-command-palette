@@ -122,8 +122,26 @@ internal sealed class ListItemCache
         target.Subtitle = source.Subtitle;
         target.Icon = source.Icon;
         target.Tags = source.Tags;
-        target.Details = source.Details;
+        CopyDetails(target, source);
         target.Section = source.Section;
+    }
+
+    /// <summary>Copies the title, body and metadata, which are the only details the pages set.</summary>
+    private static void CopyDetails(ListItem target, ListItem source)
+    {
+        // A new Details object scrolls the details pane to the top; property changes on the current one do not.
+        if (target.Details is not Details current || source.Details is not Details fresh)
+        {
+            target.Details = source.Details;
+            return;
+        }
+
+        current.Title = fresh.Title;
+        current.Body = fresh.Body;
+        if (!current.Metadata.Select(Describe).SequenceEqual(fresh.Metadata.Select(Describe)))
+        {
+            current.Metadata = fresh.Metadata;
+        }
     }
 
     private static string CommandsSignature(ListItem item) =>
@@ -136,4 +154,14 @@ internal sealed class ListItemCache
         CommandContextItem c => $"{c.Title}|{c.IsCritical}|{c.RequestedShortcut.Modifiers}|{c.RequestedShortcut.Vkey}|{Describe(c.Command)}",
         _ => item.GetType().Name,
     };
+
+    private static string Describe(IDetailsElement element) => element.Key + "|" + element.Data switch
+    {
+        DetailsLink link => $"{link.Text}|{link.Link}",
+        DetailsTags tags => string.Join('|', tags.Tags.Select(t => $"{t.Text}|{Describe(t.Foreground)}|{Describe(t.Background)}|{t.ToolTip}")),
+        var data => data?.GetType().Name,
+    };
+
+    private static string Describe(OptionalColor color) =>
+        color.HasValue ? $"{color.Color.R},{color.Color.G},{color.Color.B},{color.Color.A}" : string.Empty;
 }

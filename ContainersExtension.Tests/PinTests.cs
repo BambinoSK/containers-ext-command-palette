@@ -3,6 +3,7 @@ using System.Linq;
 using ContainersExtension.Commands;
 using ContainersExtension.Dock;
 using ContainersExtension.Docker;
+using ContainersExtension.Helpers;
 using Microsoft.CommandPalette.Extensions.Toolkit;
 using Windows.System;
 
@@ -12,6 +13,7 @@ public class PinTests
 {
     [Theory]
     [InlineData("container:web-1", (int)PinKind.Container, "web-1")]
+    [InlineData("container-home:web-1", (int)PinKind.ContainerHome, "web-1")]
     [InlineData("compose:shop", (int)PinKind.Project, "shop")]
     [InlineData("compose-page:shop", (int)PinKind.ProjectPage, "shop")]
     [InlineData("container:a:b", (int)PinKind.Container, "a:b")]
@@ -39,10 +41,49 @@ public class PinTests
     }
 
     [Fact]
-    public void ContainerPrimary_HasTheNameBasedPinId_ForStartAndStop()
+    public void ContainerPrimary_HasTheNameBasedHomePinId_ForStartAndStop()
     {
-        Assert.Equal("container:web-1", ContainerCommands.Primary(Container("web-1", "running")).Command.Id);
-        Assert.Equal("container:web-1", ContainerCommands.Primary(Container("web-1", "exited")).Command.Id);
+        Assert.Equal("container-home:web-1", ContainerCommands.Primary(Container("web-1", "running")).Command.Id);
+        Assert.Equal("container-home:web-1", ContainerCommands.Primary(Container("web-1", "exited")).Command.Id);
+    }
+
+    [Fact]
+    public void ProjectPagePin_HasTheProjectsActions_AndFollowsItsState()
+    {
+        var pin = new ProjectPagePin(PinIds.ProjectPage("shop"), "shop");
+        var page = pin.Command;
+
+        pin.UpdateFrom([Container("web", "running", "shop"), Container("db", "running", "shop")]);
+        Assert.Equal("Compose project · 2/2 running", pin.Subtitle);
+        Assert.Equal(ComposeCommands.For(Project("shop", ["running", "running"])).Select(s => s.Title), MenuTitles(pin));
+
+        pin.UpdateFrom([Container("web", "exited", "shop"), Container("db", "exited", "shop")]);
+        Assert.Contains("Start", MenuTitles(pin));
+
+        pin.UpdateFrom([]);
+        Assert.Equal(["Up"], MenuTitles(pin));
+        Assert.Same(page, pin.Command);
+        Assert.Equal("compose-page:shop", pin.Command!.Id);
+    }
+
+    [Fact]
+    public void ContainerPin_OffersKillAndRemove_OnlyOnHome()
+    {
+        var web = Container("web", "running", "shop");
+        var home = new ContainerPin(PinIds.ContainerHome("web"), "web", onHome: true);
+        var dock = new ContainerPin(PinIds.Container("web"), "web", onHome: false);
+
+        home.UpdateFrom([web]);
+        dock.UpdateFrom([web]);
+
+        Assert.Equal(ContainerCommands.Secondary(web).Select(s => s.Title), MenuTitles(home));
+        Assert.DoesNotContain("Kill", MenuTitles(dock));
+        Assert.DoesNotContain("Remove", MenuTitles(dock));
+        Assert.Equal("container-home:web", home.Command!.Id);
+        Assert.Equal("container:web", dock.Command!.Id);
+        Assert.Equal("Stop", home.Command.Name);
+        Assert.Same(Icons.Container, home.Icon);
+        Assert.Same(Icons.Start, dock.Icon);
     }
 
     [Theory]
@@ -77,6 +118,8 @@ public class PinTests
         Assert.Equal(["Up", "Up and rebuild"], specs.Take(2).Select(s => s.Title));
         Assert.Equal(CommandSpec.CtrlShift(VirtualKey.U), specs[1].Shortcut);
     }
+
+    private static List<string> MenuTitles(CommandItem item) => item.MoreCommands.Cast<CommandContextItem>().Select(c => c.Title).ToList();
 
     private static ContainerSummary Container(string name, string state, string? project = null) => new()
     {

@@ -76,8 +76,8 @@ internal sealed partial class SettingsManager : JsonSettingsManager
 
     private readonly ToggleSetting _fallback = new(
         Namespaced(nameof(FallbackEnabled)),
-        "Find containers from the main search",
-        "Show a matching container when you type its name in Command Palette's main search box",
+        "Find containers and Compose projects from the main search",
+        "Show a matching container or Compose project when you type its name in Command Palette's main search box",
         true);
 
     private readonly ToggleSetting _showDetails = new(

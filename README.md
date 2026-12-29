@@ -46,7 +46,8 @@ Manage your Docker containers, Compose projects, images, volumes and networks fr
 - **Images**: run in a terminal, pull the latest version, remove, and clean up dangling or unused images
 - **Volumes and networks**: browse, remove, and clean up unused ones
 - **System**: engine version and disk usage, clean up containers, images, volumes and build cache, and switch the docker context
-- **Find containers from the main search**: type a container's name in Command Palette's main search box
+- **Find containers and Compose projects from the main search**: type a container's or project's name in Command Palette's main search box. `Ctrl` + `K` on the result has the same actions as on the extension's own pages.
+- **Pin to Home**: containers and Compose projects pinned to Command Palette's home page show their current state and keep their full `Ctrl` + `K` menu
 - **Start Docker Desktop** from the extension when the engine isn't running
 - **Dock buttons**: see running containers at a glance, and start or stop pinned containers and Compose projects with one click
 
@@ -110,7 +111,7 @@ Open Command Palette settings and select the Containers extension:
 | Container shell | Automatic | Command started by Open shell. Empty uses bash when available, otherwise sh (cmd for Windows containers). |
 | Editor command | `code` | Command used by Open in editor for Compose project folders |
 | Confirm destructive actions | On | Ask before removing, killing, taking down and cleaning up |
-| Find containers from the main search | On | Show matching containers in Command Palette's main search |
+| Find containers and Compose projects from the main search | On | Show matching containers and Compose projects in Command Palette's main search |
 | Show details panel | On | Open the details panel next to lists |
 
 ### Custom terminal

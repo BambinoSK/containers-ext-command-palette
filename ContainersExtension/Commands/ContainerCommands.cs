@@ -21,7 +21,7 @@ internal static class ContainerCommands
         var spec = c.IsRunning() || c.IsPaused()
             ? Operation(c, "Stop", "Stopping", "Stopped", "stop", Icons.Stop, (client, id, ct) => client.StopContainerAsync(id, ct))
             : Operation(c, "Start", "Starting", "Started", "start", Icons.Start, (client, id, ct) => StartAndConfirmAsync(client, id, client.StartContainerAsync, ct));
-        ((Command)spec.Command).Id = PinIds.Container(c.DisplayName());
+        ((Command)spec.Command).Id = PinIds.ContainerHome(c.DisplayName());
         return spec;
     }
 
@@ -194,7 +194,8 @@ internal sealed partial class ContainerActionsPage : ListPage
 
     public override IListItem[] GetItems()
     {
-        var primary = ContainerCommands.Primary(_container);
-        return [primary.ToListItem(), .. ContainerCommands.Secondary(_container).Select(s => s.ToListItem())];
+        var primary = ContainerCommands.Primary(_container).ToListItem();
+        PinIds.SetDockId(primary, PinIds.Container(_container.DisplayName()));
+        return [primary, .. ContainerCommands.Secondary(_container).Select(s => s.ToListItem())];
     }
 }

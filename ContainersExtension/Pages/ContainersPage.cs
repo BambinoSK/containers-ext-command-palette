@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ContainersExtension.Commands;
+using ContainersExtension.Dock;
 using ContainersExtension.Docker;
 using ContainersExtension.Helpers;
 using Microsoft.CommandPalette.Extensions;
@@ -103,7 +104,7 @@ internal sealed partial class ContainersPage : ListPage
             .ThenBy(x => x.Section, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Container.IsRunning() ? 0 : 1)
             .ThenBy(x => x.Container.DisplayName(), StringComparer.OrdinalIgnoreCase)
-            .Select(x => (x.Container.Id, BuildItem(x.Container, x.Section)))
+            .Select(x => ($"{x.Container.Id}|{x.Container.DisplayName()}", BuildItem(x.Container, x.Section)))
             .ToList();
 
         if (_project is not null)
@@ -174,6 +175,7 @@ internal sealed partial class ContainersPage : ListPage
             MoreCommands = CommandSpec.ToContextItems(ContainerCommands.Secondary(c, includeComposeLink: _project is null)),
             Details = BuildDetails(c),
         };
+        PinIds.SetDockId(item, PinIds.Container(name));
 
         if (section is not null)
         {

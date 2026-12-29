@@ -1,41 +1,30 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ContainersExtension.Commands;
+using ContainersExtension.Dock;
 using ContainersExtension.Docker;
 using ContainersExtension.Helpers;
-using Microsoft.CommandPalette.Extensions.Toolkit;
+using Windows.System;
 
 namespace ContainersExtension.Pages;
 
-/// <summary>Offers the best-matching container for text typed in the main search box.</summary>
-internal sealed partial class ContainerFallbackItem : FallbackCommandItem
+/// <summary>Offers the best-matching container, with its actions, for text typed in the main search box.</summary>
+internal sealed partial class ContainerFallbackItem : SearchFallbackItem
 {
-    private const int MinQueryLength = 2;
+    internal const string FallbackId = ExtensionIdentity.ProviderId + ".fallback.containers";
 
     public ContainerFallbackItem()
-        : base(new NoOpCommand(), "Find Docker containers", "docker.containers.fallback")
+        : base(FallbackId, "Find Docker containers", Icons.Container)
     {
-        Title = string.Empty;
-        Icon = Icons.Container;
     }
 
-    // Called on every keystroke: reads only the cached container list.
-    public override void UpdateQuery(string query)
+    protected override bool ShowBestMatch(IReadOnlyList<ContainerSummary> containers, string query)
     {
-        if (!SettingsManager.Instance.FallbackEnabled || query is null || query.Trim().Length < MinQueryLength)
-        {
-            Clear();
-            return;
-        }
-
-        var service = DockerService.Instance;
-        service.EnsureStarted();
-
-        var q = query.Trim();
-        var match = service.Containers
+        var match = containers
             .Select(c => (Container: c, Name: c.DisplayName()))
-            .Where(x => x.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(x => x.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .Where(x => x.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(x => x.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenBy(x => x.Container.IsRunning() ? 0 : 1)
             .ThenBy(x => x.Name.Length)
             .Select(x => x.Container)
@@ -43,19 +32,31 @@ internal sealed partial class ContainerFallbackItem : FallbackCommandItem
 
         if (match is null)
         {
-            Clear();
+            return false;
+        }
+
+        Show(match);
+        return true;
+    }
+
+    internal void Show(ContainerSummary container)
+    {
+        // Enter opens the actions page here, so Start/Stop gets the shortcut it has on a Compose project.
+        List<CommandSpec> actions =
+        [
+            ContainerCommands.Primary(container) with { Shortcut = CommandSpec.Ctrl(VirtualKey.S) },
+            .. ContainerCommands.Secondary(container),
+        ];
+
+        // The titles include the ports and IP address, which change when a container restarts.
+        var shown = string.Join('\n', actions.Select(a => a.Title).Prepend(container.State).Prepend(container.Id));
+        if (shown == Shown)
+        {
             return;
         }
 
-        Command = new ContainerActionsPage(match);
-        Title = match.DisplayName();
-        Subtitle = $"Docker container · {match.State} · {match.Image}";
-    }
-
-    private void Clear()
-    {
-        Title = string.Empty;
-        Subtitle = string.Empty;
-        Command = new NoOpCommand();
+        Shown = shown;
+        var name = container.DisplayName();
+        Show(name, $"Docker container · {container.State} · {container.Image}", new ContainerActionsPage(container), CommandSpec.ToContextItems(actions), PinIds.Container(name));
     }
 }

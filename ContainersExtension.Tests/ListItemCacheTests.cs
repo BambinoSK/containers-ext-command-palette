@@ -1,4 +1,5 @@
 using ContainersExtension.Helpers;
+using ContainersExtension.Pages;
 using Microsoft.CommandPalette.Extensions.Toolkit;
 
 namespace ContainersExtension.Tests;
@@ -51,6 +52,65 @@ public class ListItemCacheTests
         Assert.NotSame(oldMenu, second.MoreCommands);
         Assert.Equal("Start", second.Command!.Name);
         Assert.Equal("Remove", ((CommandContextItem)second.MoreCommands[0]).Title);
+    }
+
+    private static ListItem WithDetails(string status, string state = "running", string body = "") =>
+        new(new NoOpCommand())
+        {
+            Title = "web",
+            Details = new Details
+            {
+                Title = "web",
+                Body = body,
+                Metadata = [StatusItems.Tags("State", new Tag(state)), StatusItems.Text("Status", status), StatusItems.Separator()],
+            },
+        };
+
+    [Fact]
+    public void Sync_KeepsTheDetailsAndMetadata_WhenTheContentIsTheSame()
+    {
+        var cache = new ListItemCache();
+        var details = (Details)cache.Sync([("a", WithDetails("Up 2 minutes"))])[0].Details!;
+        var metadata = details.Metadata;
+        var changes = 0;
+        details.PropChanged += (_, _) => changes++;
+
+        var second = cache.Sync([("a", WithDetails("Up 2 minutes"))])[0];
+
+        Assert.Same(details, second.Details);
+        Assert.Same(metadata, details.Metadata);
+        Assert.Equal(0, changes);
+    }
+
+    [Theory]
+    [InlineData("Up 3 minutes", "running", "")]
+    [InlineData("Up 2 minutes", "paused", "")]
+    [InlineData("Up 2 minutes", "running", "note")]
+    public void TryUpdateInPlace_ChangedDetails_UpdatesTheSameDetailsObject(string status, string state, string body)
+    {
+        var cache = new ListItemCache();
+        var row = cache.Sync([("a", WithDetails("Up 2 minutes"))])[0];
+        var details = (Details)row.Details!;
+
+        Assert.True(cache.TryUpdateInPlace([("a", WithDetails(status, state, body))]));
+
+        Assert.Same(details, row.Details);
+        Assert.Equal(body, details.Body);
+        Assert.Equal(state, ((DetailsTags)details.Metadata[0].Data!).Tags[0].Text);
+        Assert.Equal(status, ((DetailsLink)details.Metadata[1].Data!).Text);
+    }
+
+    [Fact]
+    public void Sync_AddsAndRemovesDetails()
+    {
+        var cache = new ListItemCache();
+        var row = cache.Sync([("a", Item("web"))])[0];
+
+        cache.Sync([("a", WithDetails("Up 2 minutes"))]);
+        Assert.NotNull(row.Details);
+
+        cache.Sync([("a", Item("web"))]);
+        Assert.Null(row.Details);
     }
 
     [Fact]

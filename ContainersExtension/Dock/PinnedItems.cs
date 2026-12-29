@@ -38,13 +38,14 @@ internal sealed class PinnedItems
             return null;
         }
 
-        if (kind == PinKind.ProjectPage)
-        {
-            return new ListItem(ComposeProjectsPage.PageFor(name)) { Title = name, Subtitle = "Compose project", Icon = Icons.Compose };
-        }
-
         DockerService.Instance.EnsureStarted();
-        var item = _items.GetOrAdd(id, _ => kind == PinKind.Container ? new ContainerPin(id, name) : new ProjectPin(id, name));
+        var item = _items.GetOrAdd(id, _ => kind switch
+        {
+            PinKind.Container => new ContainerPin(id, name, onHome: false),
+            PinKind.ContainerHome => new ContainerPin(id, name, onHome: true),
+            PinKind.Project => new ProjectPin(id, name),
+            _ => new ProjectPagePin(id, name),
+        });
         item.Update();
         return item;
     }
@@ -75,7 +76,7 @@ internal abstract partial class PinnedItem : ListItem
         {
             if (service.LastError is not null)
             {
-                SetState("offline", "Engine offline", Icons.Warning, EngineOfflineCommands);
+                SetState("offline", "Engine offline", Icons.Warning, OfflineCommands);
             }
             else if (service.HasLoadedContainers)
             {
@@ -84,7 +85,9 @@ internal abstract partial class PinnedItem : ListItem
         }
     }
 
-    protected abstract void UpdateFrom(IReadOnlyList<ContainerSummary> containers);
+    protected virtual (ICommand Command, IContextItem[] Menu) OfflineCommands() => EngineOfflineCommands();
+
+    protected internal abstract void UpdateFrom(IReadOnlyList<ContainerSummary> containers);
 
     // Commands are replaced only when the state changes, so an open context menu keeps its selection.
     protected void SetState(string state, string subtitle, IconInfo icon, Func<(ICommand Command, IContextItem[] Menu)> build)
@@ -98,15 +101,15 @@ internal abstract partial class PinnedItem : ListItem
 
         _state = state;
         var (command, menu) = build();
-        ((Command)command).Id = _id;
-        Command = command;
+        this.ReplaceCommand((Command)command, _id);
         MoreCommands = menu;
     }
 
     protected (ICommand, IContextItem[]) NotFound(string message) =>
         (new ActionCommand(PinName, Icons.Warning, () => Toast.Error(message)), []);
 
-    protected static IContextItem[] Menu(IEnumerable<CommandSpec> specs) =>
+    /// <summary>The dock leaves out Kill, Remove and Down.</summary>
+    protected static IContextItem[] DockMenu(IEnumerable<CommandSpec> specs) =>
         CommandSpec.ToContextItems(specs.Where(s => !s.Critical));
 
     private static (ICommand, IContextItem[]) EngineOfflineCommands() =>
@@ -115,10 +118,10 @@ internal abstract partial class PinnedItem : ListItem
             : (ResourceCommands.Retry(), []);
 }
 
-/// <summary>Click starts or stops the container; the icon shows whether it runs.</summary>
-internal sealed partial class ContainerPin(string id, string name) : PinnedItem(id, name, Icons.Container)
+/// <summary>Click starts or stops the container; in the dock the icon shows whether it runs.</summary>
+internal sealed partial class ContainerPin(string id, string name, bool onHome) : PinnedItem(id, name, Icons.Container)
 {
-    protected override void UpdateFrom(IReadOnlyList<ContainerSummary> containers)
+    protected internal override void UpdateFrom(IReadOnlyList<ContainerSummary> containers)
     {
         if (containers.FirstOrDefault(c => c.DisplayName() == PinName) is not { } container)
         {
@@ -130,8 +133,12 @@ internal sealed partial class ContainerPin(string id, string name) : PinnedItem(
         SetState(
             $"{container.Id}|{container.State}",
             container.State,
-            running ? Icons.Start : Icons.Stop,
-            () => (ContainerCommands.Primary(container).Command, Menu(ContainerCommands.Secondary(container, includeComposeLink: false))));
+            onHome ? Icons.Container : running ? Icons.Start : Icons.Stop,
+            () => (
+                ContainerCommands.Primary(container).Command,
+                onHome
+                    ? CommandSpec.ToContextItems(ContainerCommands.Secondary(container))
+                    : DockMenu(ContainerCommands.Secondary(container, includeComposeLink: false))));
     }
 }
 
@@ -141,7 +148,7 @@ internal sealed partial class ProjectPin(string id, string name) : PinnedItem(id
     // Remembered so a project taken down with "compose down" can be brought up again from its files.
     private ComposeProject? _lastSeen;
 
-    protected override void UpdateFrom(IReadOnlyList<ContainerSummary> containers)
+    protected internal override void UpdateFrom(IReadOnlyList<ContainerSummary> containers)
     {
         var project = ComposeProject.FromContainers(containers).FirstOrDefault(p => p.Name == PinName);
         if (project is null)
@@ -168,7 +175,40 @@ internal sealed partial class ProjectPin(string id, string name) : PinnedItem(id
             running == total ? Icons.Start : running == 0 ? Icons.Stop : Icons.Compose,
             () => (toggle.Command, [
                 new CommandContextItem(ComposeProjectsPage.PageFor(PinName)) { Title = "Open project", Icon = Icons.Compose },
-                .. Menu(ComposeCommands.For(project).Where(s => s.Command.Id != toggle.Command.Id)),
+                .. DockMenu(ComposeCommands.For(project).Where(s => s.Command.Id != toggle.Command.Id)),
             ]));
+    }
+}
+
+/// <summary>Opens the project's page, with the same menu as its row on the Compose projects page.</summary>
+internal sealed partial class ProjectPagePin : PinnedItem
+{
+    private ComposeProject? _lastSeen;
+
+    public ProjectPagePin(string id, string name)
+        : base(id, name, Icons.Compose)
+    {
+        Command = ComposeProjectsPage.PageFor(name);
+    }
+
+    protected override (ICommand Command, IContextItem[] Menu) OfflineCommands() => (Command!, base.OfflineCommands().Menu);
+
+    protected internal override void UpdateFrom(IReadOnlyList<ContainerSummary> containers)
+    {
+        var project = ComposeProject.FromContainers(containers).FirstOrDefault(p => p.Name == PinName);
+        if (project is null)
+        {
+            SetState("down", "Compose project · no containers", Icons.Compose, () => (Command!, _lastSeen is { } last ? [ComposeCommands.Up(last).ToContextItem()] : []));
+            return;
+        }
+
+        _lastSeen = project;
+        var running = project.RunningCount;
+        var total = project.Containers.Count;
+        SetState(
+            $"{running}|{total}|{project.FolderMissing}|{project.WorkingDirectory}",
+            $"Compose project · {running}/{total} running",
+            Icons.Compose,
+            () => (Command!, CommandSpec.ToContextItems(ComposeCommands.For(project))));
     }
 }

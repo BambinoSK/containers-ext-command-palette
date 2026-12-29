@@ -20,6 +20,13 @@ public partial class ContainersExtensionCommandsProvider : CommandProvider
     private readonly ICommandItem[] _bands;
     private readonly PinnedItems _pins = new();
 
+    // Command Palette recognizes a pin by its command id, so these pages carry the id that was saved.
+    private readonly Lazy<CommandItem> _containersPin = new(() =>
+        new CommandItem(new ContainersPage { Id = ContainerFallbackItem.FallbackId }) { Title = "Containers", Icon = Icons.Container });
+
+    private readonly Lazy<CommandItem> _composePin = new(() =>
+        new CommandItem(new ComposeProjectsPage { Id = ComposeProjectFallbackItem.FallbackId }) { Title = "Compose projects", Icon = Icons.Compose });
+
     public ContainersExtensionCommandsProvider()
     {
         Id = ExtensionIdentity.ProviderId;
@@ -40,7 +47,7 @@ public partial class ContainersExtensionCommandsProvider : CommandProvider
             },
         ];
 
-        _fallbacks = [new ContainerFallbackItem()];
+        _fallbacks = [new ContainerFallbackItem(), new ComposeProjectFallbackItem()];
         _bands = [new EngineStatusBand(_home.SectionFor("docker.containers")!.Command, _home.SectionFor("docker.compose")!.Command, settings.SettingsPage).BandItem];
 
         Settings = settings;
@@ -48,11 +55,26 @@ public partial class ContainersExtensionCommandsProvider : CommandProvider
 
     public override ICommandItem[] TopLevelCommands() => _commands;
 
-    public override IFallbackCommandItem[] FallbackCommands() => _fallbacks;
+    public override IFallbackCommandItem[] FallbackCommands()
+    {
+        // The fallbacks read the cached container list, so it is loaded before the first search.
+        if (SettingsManager.Instance.FallbackEnabled)
+        {
+            DockerService.Instance.EnsureStarted();
+        }
+
+        return _fallbacks;
+    }
 
     public override ICommandItem[]? GetDockBands() => _bands;
 
-    public override ICommandItem? GetCommandItem(string id) => _home.SectionFor(id) ?? _pins.Get(id);
+    // Pin to Home on a main-search row saves the fallback's id, which does not say what was found, so the pin opens the list.
+    public override ICommandItem? GetCommandItem(string id) => id switch
+    {
+        ContainerFallbackItem.FallbackId => _containersPin.Value,
+        ComposeProjectFallbackItem.FallbackId => _composePin.Value,
+        _ => _home.SectionFor(id) ?? _pins.Get(id),
+    };
 
     public override void Dispose()
     {
